@@ -1,5 +1,7 @@
 # FairScreen: Progress Log
 
+# I asked Claude to keep track of everything I do, including the commands I run, the tasks I complete, and the concepts I learn, and document everything in this progress file.
+
 A running record of what's been built and learned, newest day first.
 
 ## 2026-12-14: Day 1, environment and repo setup

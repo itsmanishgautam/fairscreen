@@ -4,6 +4,44 @@
 
 A running record of what's been built and learned, newest day first.
 
+## 2026-12-16: Day 2, Python project setup with uv + first fix
+
+### Done
+- [x] Created the Python project with `uv init --package`: made `pyproject.toml`, `uv.lock`, `.python-version` (3.12), and the `src/fairscreen/` layout with a `main()` that prints a hello message
+- [x] Created the virtual environment (`.venv/`) with uv
+- [x] Pushed the repo to GitHub (public): github.com/itsmanishgautam/fairscreen
+- [x] Fixed `.gitignore`: removed `pyproject.toml`, `uv.lock`, `.python-version` (these MUST be committed) and added `__pycache__/`, `*.pyc`, `.env`, `data/`, `models/`
+- [x] Fixed `pyproject.toml`: real description, removed email from `authors` (repo is public)
+- [x] Checked the env still works: `uv sync`, `uv run fairscreen` prints `Hello from fairscreen!`
+- [x] Reviewed changes with `git diff` before committing
+- [x] Commit: "chore: fix .gitignore and pyproject metadata"
+
+### Concepts learned
+- **uv**: fast Python tool that makes the virtual environment, installs libraries, and locks versions.
+- **`uv init --package`**: starts a project with a `src/` layout and a runnable command (`[project.scripts]`).
+- **pyproject.toml**: the project's ID card: name, version, Python version, dependencies.
+- **uv.lock**: records the exact version of every library, so anyone who clones gets the same setup. Commit it.
+- **.python-version**: tells uv which Python to use. Commit it.
+- **.venv/**: the installed libraries. Big, machine-specific, rebuilt by `uv sync`. Never commit it.
+- **.gitignore**: list of files git should not track. It does not untrack files already committed.
+- **`.env`**: will hold API keys. Never commit it; public repos get scanned by bots.
+- **`uv sync`**: makes `.venv` match `pyproject.toml` + `uv.lock`.
+- **`uv run <cmd>`**: runs a command inside the project's environment without activating it.
+- **nano**: terminal text editor. Ctrl+K cut line, Ctrl+O save, Ctrl+X exit.
+- **`cat`**: prints a file to the screen.
+- **`git diff`**: shows exactly what changed (red `-` removed, green `+` added) before you commit.
+- **"No newline at end of file"**: the last line lacks a line break; Unix tools expect one.
+- **LF vs CRLF**: in a Windows editor, set line endings to LF for files in the Linux repo.
+- **`git log --oneline`**: one line per commit. `HEAD -> main` is your latest local commit; `origin/main` is what GitHub has.
+- **TOML syntax**: one missing brace or quote breaks the whole file. Always `cat` after editing.
+- Removing data from a file does not remove it from git history.
+
+### Next
+- [ ] `git push` the fix commit
+- [ ] Optional: switch git email to GitHub noreply address
+- [ ] Lesson 2 continued: add first libraries with `uv add` (pandas)
+- [ ] Lesson 3: pick a public resume dataset and record its license in `DATA_SOURCES.md`
+
 ## 2026-12-14: Day 1, environment and repo setup
 
 ### Done

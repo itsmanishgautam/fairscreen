@@ -1,10 +1,10 @@
 [project]
 name = "fairscreen"
 version = "0.1.0"
-description = "Add your description here"
+description = "Agentic LLM resume screener that audits itself for bias"
 readme = "README.md"
 authors = [
-    { name = "Manish Gautam", email = "itsmanishgautam@gmail.com" }
+    { name = "Manish Gautam" }
 ]
 requires-python = ">=3.12"
 dependencies = []

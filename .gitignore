@@ -1,4 +1,6 @@
 .venv/
-pyproject.toml
-uv.lock
-.python-version
+__pycache__/
+*.pyc
+.env
+data/
+models/

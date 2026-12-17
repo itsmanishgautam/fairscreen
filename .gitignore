@@ -4,3 +4,7 @@ __pycache__/
 .env
 data/
 models/
+uv.lock
+.python-version
+__init__.py
+

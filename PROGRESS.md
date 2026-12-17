@@ -4,6 +4,46 @@
 
 A running record of what's been built and learned, newest day first.
 
+## 2026-12-17: Day 2 (continued): AWS setup + settings module
+
+### Done
+- [x] Created an AWS account (new AWS experience, signed up with Google; project in `us-east-2` / Ohio)
+- [x] Billing safety net first: AWS Budgets, then "Create budget", then the **Zero spend budget** template, with my email for alerts (OPS-10)
+- [x] Installed AWS CLI v2 in Ubuntu with Amazon's official installer (not `apt`, whose version is old and lacks `aws login`):
+  - `curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"`, `sudo apt install unzip -y`, `unzip awscliv2.zip`, `sudo ./aws/install`, `aws --version`
+- [x] Connected the terminal to AWS: `aws login --profile fairscreen`, then copied the link into Chrome, picked my project, allowed access
+- [x] Verified: `aws sts get-caller-identity --profile fairscreen` printed my account identity
+- [x] Skipped the AWS Agent Toolkit (it lets AI tools control AWS; I write the code myself)
+- [x] Created a private S3 bucket in `us-east-2` with `aws s3 mb s3://<bucket-name> --region us-east-2 --profile fairscreen` (OPS-11, partly done)
+- [x] Added `pydantic-settings` with `uv add pydantic-settings`
+- [x] Wrote `src/fairscreen/config.py` (DATA-12): a `Settings` class that reads `FAIRSCREEN_DATA_URI`, `FAIRSCREEN_AWS_PROFILE`, `FAIRSCREEN_AWS_REGION` from env vars or `.env`, defaulting to the local `data` folder
+- [x] Created `.env` (gitignored) with `FAIRSCREEN_DATA_URI=s3://<bucket-name>`
+- [x] Tested: `uv run python -c "from fairscreen.config import settings; print(settings.data_uri)"` printed the S3 bucket
+- [x] Cleaned up: deleted the AWS installer files (`awscliv2.zip`, `aws/`) that ended up inside `src/fairscreen/`
+- [x] Commit: "DATA-12: add env-driven settings and S3 bucket config"
+
+### Concepts learned
+- **AWS account vs project (new AWS experience)**: the account signed up via Google; resources live in a "project" tied to a Region.
+- **Region**: the physical location of AWS resources. Mine is `us-east-2` (Ohio). Keep everything in one Region.
+- **Zero spend budget**: emails you the moment AWS charges even $0.01. Set it up before creating anything.
+- **AWS CLI**: the command-line tool to control AWS. **Profile** (`--profile fairscreen`) is a named set of credentials.
+- **`aws login`**: browser sign-in, no access keys on disk. Credentials last 12 hours and renew for up to 90 days without signing in again.
+- **`aws sts get-caller-identity`**: "who am I?" check for AWS credentials. Never paste its output publicly (it includes the account ID).
+- **S3 bucket**: cloud storage for files. Names are globally unique. Public access is blocked by default. Knowing a bucket's name doesn't give access; leaked credentials do.
+- **`aws s3 mb`**: "make bucket".
+- **pydantic-settings / `BaseSettings`**: reads config from env vars and `.env` with types and defaults. `env_prefix="FAIRSCREEN_"` means field `data_uri` comes from `FAIRSCREEN_DATA_URI`.
+- **`.env` file**: local secrets/config, never committed. `config.py` is safe to commit because it holds no secrets.
+- **Ubuntu terminal links**: select, then Ctrl+Shift+C to copy (Ctrl+C stops the running command).
+- **`git add .`** needs the space; `git add.` is an unknown command. `q` exits git's scrolling viewer (e.g. `git help -a`).
+- **Requirement IDs in commits** (e.g. `DATA-12`) link a commit to a requirement in REQUIREMENTS.md.
+- Always run `git status` before `git add .` to catch files that shouldn't be committed (`.env`, installers).
+
+### Next
+- [ ] Harden the bucket: turn on versioning + default encryption, confirm public access block (OPS-11)
+- [ ] Least-privilege IAM identity for the app instead of using my own login (OPS-12)
+- [ ] Pick a public resume dataset and record its license in `DATA_SOURCES.md` (DATA-01)
+- [ ] Ingest script: download the dataset and upload it to `s3://<bucket>/raw/` (DATA-01)
+
 ## 2026-12-16 (late): Day 2: cloud architecture decision
 
 ### Done

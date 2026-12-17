@@ -18,19 +18,25 @@ Most published studies of LLM hiring bias use private data that nobody can rerun
 
 - Built only on public datasets and synthetic identities.
 - PII is scrubbed before anything else touches the data, and a test checks it.
-- This is a research demo. It is **not** a hiring product and never processes real candidates.
+- This is a research demo. It is **not** a hiring product and never processes real candidates. The upload API exists to demo the flow with synthetic resumes.
+- All data lives in one **private** S3 bucket (never public; some dataset licenses forbid redistribution). Uploaded resumes are PII-scrubbed by the worker and the raw files are deleted, with a 1-day expiry rule as a backstop.
+- Every stage reads storage from one setting, `FAIRSCREEN_DATA_URI`. It defaults to the local `data/` folder, so you can clone and run everything with no AWS account.
 
 ## Planned architecture
 
+Production-shaped, dev-scale: the same pieces a real system uses (API, object storage, worker, IaC, CI gate), sized for one person and synthetic data.
+
+**Data flow (dev scale):** public datasets → `make data` → `s3://<bucket>/raw/` (versioned, checksummed in a committed manifest) → pipeline → `interim/`, `processed/`. At screen time: client → `POST /screens` (FastAPI) → `screens/<id>/raw/` in S3 → worker parses, scrubs PII, deletes raw, scores → `screens/<id>/results.json` → `GET /screens/{id}`.
+
 | Layer | What it includes |
 |---|---|
-| Data | Ingestion of public resumes and job postings, PII scrubber, dbt models in DuckDB, DVC versioning, data quality tests |
+| Data | Ingestion of public resumes and job postings into a private S3 bucket, PII scrubber, dbt models in DuckDB, S3 versioning + checksum manifest, data quality tests |
 | Analytics | Dashboard and written findings: skill demand, salary bands, skill gaps, dataset composition |
 | Classical ML | TF-IDF + logistic regression baseline, LightGBM, learning-to-rank match ranker, SHAP explanations |
 | RAG + agents | Hybrid retrieval (BM25 + pgvector + reranker), Pydantic-validated LLM scoring with verified evidence, LangGraph agents: Parser, Ranker, Fairness Auditor, Copilot |
 | Evaluation | Counterfactual twins, invariance test, score gap with bootstrap CIs, flip rate, impact ratio, NDCG@10, CI release gate |
 | Fine-tuning | QLoRA SFT and DPO on an open 7–8B model, compared with base and API models |
-| Deployment | Docker Compose, GitHub Actions, MLflow, Terraform on AWS, vLLM serving, canary release |
+| Deployment | Docker Compose, GitHub Actions, MLflow, S3 (least-privilege IAM), Terraform on AWS, vLLM serving, canary release |
 | Monitoring | Prometheus, Grafana, Langfuse traces, data drift and fairness drift checks, SLOs |
 
 ## Roadmap

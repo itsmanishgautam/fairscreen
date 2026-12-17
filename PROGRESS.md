@@ -4,6 +4,25 @@
 
 A running record of what's been built and learned, newest day first.
 
+## 2026-12-16 (late): Day 2: cloud architecture decision
+
+### Done
+- [x] Turned off Antigravity's AI code suggestions, so the code I write is my own
+- [x] Decided the architecture: cloud-first. Resumes come in through an API (FastAPI), get stored in an S3 bucket, and a worker reads them from S3, scores them and writes results back. Public datasets also live in S3. Built production-shaped, at dev scale
+- [x] Decided to drop the local-folder `paths.py` and replace it with a settings module (`src/fairscreen/config.py`, pydantic-settings) that reads the storage location from an env var (`FAIRSCREEN_DATA_URI`: the S3 bucket/prefix in dev, a local or temp folder for tests). Why: the system is cloud-first, so no module should hard-code a folder; the same code must run against S3 and against a local folder
+- [x] Updated README.md, REQUIREMENTS.md and FAIRSCREEN_LEARNING_MAP.md for the S3 plan (new requirements DATA-12, DATA-13, API-09, OPS-11, OPS-12)
+
+### Concepts learned
+- **FastAPI vs Django**: FastAPI is a small, fast framework for APIs with automatic request validation (Pydantic) and docs; Django is a full web framework (admin, ORM, templates). FairScreen only needs an API, so FastAPI.
+- **No hard-coded paths**: where data lives is config (an env var), not code. Change the env var, not the code, to switch between S3 and a local folder.
+- **S3 as storage behind the API**: the API doesn't keep files on its own disk; it puts them in a bucket so the API and worker can run anywhere and share the same data.
+
+### Next
+- [ ] AWS billing alarm (OPS-10), before creating anything in AWS
+- [ ] S3 bucket + least-privilege IAM identity (OPS-11, OPS-12)
+- [ ] Settings module `src/fairscreen/config.py` that reads `FAIRSCREEN_DATA_URI` from env vars, with a local fallback for tests (DATA-12)
+- [ ] Pick a public resume dataset and record its license in `DATA_SOURCES.md`
+
 ## 2026-12-16: Day 2, Python project setup with uv + first fix
 
 ### Done

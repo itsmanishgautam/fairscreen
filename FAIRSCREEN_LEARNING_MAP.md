@@ -2,6 +2,8 @@
 
 *Written Dec 14, 2026. Library versions checked against PyPI and the packages' own source on Dec 13–14, 2026. Re-check before you pin anything; several of these libraries ship a release every week.*
 
+*Updated Dec 17, 2026: data moved to a private S3 bucket. New items B.15 (object storage) and L.13 (AWS IAM and credentials for local dev); B.3 DVC is now optional; A.8, section 2 and section 3 updated. S3 library versions checked on PyPI Dec 17.*
+
 This is the full list of what you have to learn to build FairScreen and defend it in an interview: concepts, math, libraries, the classes and functions you will actually call, tools, practices, common mistakes, and the interview questions each item prepares you for.
 
 It follows REQUIREMENTS.md. Requirement IDs (DATA-03, EVAL-04, ...) tell you *why* each item is here. If an item has no requirement ID behind it, it is a foundation you need for several of them.
@@ -50,12 +52,12 @@ Dates are from REQUIREMENTS §7. "Learn" means: read the official docs page or q
 ### Week 0: Dec 14–15 (before M1)
 - A.1 WSL2 / Linux shell (decide WSL2 vs native Windows; WSL2 strongly recommended: `make`, vLLM and most ML tooling assume Linux).
 - A.2 Git workflow, A.3 `uv` + `pyproject.toml`, A.4 Make, A.6 ruff/mypy/pre-commit, A.7 pytest basics.
-- L.9 AWS billing alarm (OPS-10). Do it before any AWS resource exists.
+- L.9 AWS billing alarm (OPS-10). Do it before any AWS resource exists, including the S3 bucket.
 
 ### M1: Dec 15–31, data + classical ML
 | Days | Learn | Build |
 |---|---|---|
-| Dec 15–16 | B.1 data licensing, B.2 Kaggle/HF download, B.3 DVC | DATA-01, DATA_SOURCES.md |
+| Dec 15–16 (slipped to ~Dec 17–18) | B.1 data licensing, B.2 Kaggle/HF download, L.9 billing alarm, L.13 AWS IAM + CLI, B.15 S3 + fsspec | OPS-10, OPS-11, OPS-12, DATA-01, DATA-12, DATA-13, DATA_SOURCES.md |
 | Dec 17–19 | B.4 parsing PDF/DOCX, B.5 regex, B.6 spaCy NER, B.7 Presidio | DATA-02, DATA-03, DATA-04 |
 | Dec 20–21 | B.8 Polars, B.9 DuckDB, B.10 dbt | DATA-05, DATA-07 |
 | Dec 22–23 | C.1–C.4 EDA + descriptive stats, K.1 Streamlit | DATA-09, analytics findings |
@@ -106,7 +108,12 @@ Latest on PyPI as of Dec 13–14, 2026. **Pin what you install with `uv lock`, t
 | duckdb | 2.0.1 | DuckDB 2.x. SQL is stable; check the Python API changelog if a tutorial fails. |
 | dbt-core / dbt-duckdb | 1.12.8 / 1.11.1 | Newer dbt prefers `data_tests:` over `tests:` in YAML and wants generic test arguments nested under `arguments:`. Older syntax gives deprecation warnings. |
 | prefect | 3.9.8 | Prefect 3. Prefect 2 tutorials mostly work, but deployments/workers changed. |
-| dvc | 3.67.1 | Stable. |
+| dvc | 3.67.1 | Stable. Optional now (see B.3). |
+| boto3 | 1.45.2 | AWS SDK. Use for bucket admin, `head_object` (version IDs), presigned URLs. Not needed for plain reads/writes. |
+| fsspec / s3fs | 2026.9.0 / 2026.9.0 | Same version numbers on purpose; keep them matched. `s3fs` is the S3 backend fsspec loads for `s3://` URIs. |
+| moto | 5.2.7 | Fake AWS for tests. Moto 5 replaced all the per-service decorators (`mock_s3`, ...) with one: `mock_aws`. |
+| pydantic-settings | 2.16.4 | Settings from env vars / `.env` (A.8). |
+| AWS CLI | v2 | Install the v2 bundle from AWS docs, **not** `pip install awscli` (that is v1). Check with `aws --version`. |
 | spacy | 3.8.21 | Stable. |
 | presidio-analyzer / -anonymizer | 2.2.366 | Stable API (`AnalyzerEngine`, `AnonymizerEngine`). |
 | pandera | 0.36.0 | Check whether you import from `pandera.polars` for Polars frames. |
@@ -203,8 +210,10 @@ Latest on PyPI as of Dec 13–14, 2026. **Pin what you install with `uv lock`, t
 ### - [ ] A.8 Configuration and secrets
 `When: M1 · P0` · `Difficulty: ★☆☆`
 - **What:** Settings come from env vars and YAML, never hard-coded. Secrets only from env or a secret manager.
-- **Why:** OPS-08, RAG-06 (provider = config), EVAL-07 (`configs/gate.yaml`), definition of done ("config, not hard-coded values").
-- **You will use:** `pydantic-settings` (`class Settings(BaseSettings): model_config = SettingsConfigDict(env_file=".env")`), `yaml.safe_load`, `.env.example` committed, `.env` gitignored, AWS Secrets Manager in the cloud.
+- **Why:** DATA-12, OPS-08, OPS-12, RAG-06 (provider = config), EVAL-07 (`configs/gate.yaml`), definition of done ("config, not hard-coded values").
+- **You will use:** `pydantic-settings` (`class Settings(BaseSettings): model_config = SettingsConfigDict(env_file=".env", env_prefix="FAIRSCREEN_")`, so a field `data_uri` reads `FAIRSCREEN_DATA_URI`), `os.environ` (and why reading it all over the code is worse than one `Settings` object), `yaml.safe_load`, `.env.example` committed, `.env` gitignored, AWS Secrets Manager in the cloud.
+- **First build (DATA-12):** `src/fairscreen/config.py`, one `Settings` class with `data_uri` (default: the local `data/` folder), `aws_profile`, `aws_region`, and a cached `get_settings()`. Tests override it with `monkeypatch.setenv("FAIRSCREEN_DATA_URI", str(tmp_path))`. This replaces a hard-coded local-folder `paths.py`.
+- **Concept:** config vs secrets. `FAIRSCREEN_DATA_URI` and `AWS_PROFILE` are config (safe in `.env.example`). AWS keys are secrets and don't go in `.env` at all: the AWS SDKs find them in `~/.aws/` through the profile (L.13).
 - **Pitfalls:** `yaml.load` without `safe_`; secrets in Docker image layers (`ENV OPENAI_API_KEY=...` in a Dockerfile); logging the settings object with keys in it.
 
 ### - [ ] A.9 Reproducibility: seeds and determinism
@@ -235,12 +244,22 @@ Latest on PyPI as of Dec 13–14, 2026. **Pin what you install with `uv lock`, t
 
 ### - [ ] B.3 DVC (data version control)
 `When: M1 · P0` · `Difficulty: ★★☆`
+- **Status (Dec 17):** optional. The plan now versions raw data with S3 object versioning + a committed manifest (DATA-13). Running DVC on top of data that already lives in S3 would store it twice. Learn it only if you choose DVC as the alternative in REQUIREMENTS §2.
 - **What:** Git for large data: git stores small `.dvc` pointer files; the data lives in a remote (S3 or a local folder).
-- **Why:** DATA-01, OPS-09, NFR-07.
+- **Why:** alternative for DATA-13, OPS-09.
 - **You will use:** `dvc init`, `dvc add data/raw`, `git add data/raw.dvc .gitignore`, `dvc remote add -d storage s3://bucket/dvc` (or a local dir until AWS exists), `dvc push`, `dvc pull`, `dvc status`. Optional: `dvc.yaml` pipelines (`stages:` with `cmd`, `deps`, `outs`) and `dvc repro`, which only reruns changed stages.
 - **Concept:** content-addressed storage (files stored by hash) → same data = same hash = no duplicate upload.
 - **Pitfalls:** S3 remote costs money and needs IAM; start with a local remote; DVC pipelines and Prefect overlap, pick one as the source of truth for orchestration (suggest: Make/Prefect orchestrates, DVC only versions data).
 - **Interview Qs:** "How do you version data, and how does a teammate get the exact dataset you trained on?"
+
+### - [ ] B.15 Object storage: S3, fsspec, s3fs, boto3
+`When: M1 · P0 (DATA-01, DATA-12, DATA-13, OPS-11, API-09)` · `Difficulty: ★★☆`
+- **What:** S3 stores *objects* (bytes + metadata) under *keys* in a *bucket*. There are no real folders: `raw/kaggle/resumes.csv` is one key, and "folders" are just shared prefixes. `fsspec` gives one file API over local disk, S3 and others, so the same code runs on `s3://bucket/raw/x.csv` and `data/raw/x.csv`.
+- **Why FairScreen needs it:** all data and screen uploads live in the bucket; tests and other people run on local paths (DATA-12).
+- **You will call:** `fsspec.core.url_to_fs(uri)` → `(fs, path)`; `fs.open`, `fs.exists`, `fs.ls`, `fs.put`/`fs.get`, `fs.rm`; `fsspec.open(uri, "rb")`; `storage_options={"profile": "fairscreen"}`. Polars reads/writes `s3://` directly (`pl.read_parquet`, `pl.scan_parquet`, `df.write_parquet`, with `storage_options`; check docs.pola.rs "Cloud storage" for your pinned version). DuckDB: `INSTALL httpfs; LOAD httpfs;` then `CREATE SECRET (TYPE s3, PROVIDER credential_chain)` (needs the `aws` extension) and `SELECT * FROM 's3://bucket/x.parquet'`. boto3 for admin: `boto3.Session(profile_name="fairscreen").client("s3")`, `head_object` (`VersionId`), `get_paginator("list_objects_v2")`. Tests: `from moto import mock_aws`.
+- **Concept:** versioning (every overwrite keeps the old version, with a version ID you record in the manifest); strong read-after-write consistency (since Dec 2020); default SSE-S3 encryption and Block Public Access on new buckets (AWS defaults since 2023, set them explicitly anyway); you pay per GB-month, per request and for data transfer out, not per hour; lifecycle rules delete old versions and stale uploads.
+- **Pitfalls:** `pathlib.Path("s3://b/k")` silently becomes `s3:/b/k`, so S3 URIs must stay strings (or use `universal_pathlib`'s `UPath`); `mkdir` means nothing on S3; making the bucket public "just to test"; versioning on with no lifecycle rule, so old versions pile up cost; tests that hit the real bucket (slow, needs credentials, breaks CI).
+- **Interview Qs:** "Why not just keep the data on disk?" "How do you know the data you trained on is the data in the bucket today?" "How does your code run both locally and against S3?"
 
 ### - [ ] B.4 Document parsing (PDF, DOCX, TXT)
 `When: M1 · P0` · `Difficulty: ★★☆`
@@ -979,6 +998,15 @@ Latest on PyPI as of Dec 13–14, 2026. **Pin what you install with `uv lock`, t
 `When: Week 0 · P0 (OPS-10)` · `Difficulty: ★☆☆`
 - **You will use:** AWS Budgets (monthly budget with email alerts at 50/80/100%), Cost Explorer, tags on every resource (`project=fairscreen`), the written teardown checklist. Do this before anything else in AWS.
 
+### - [ ] L.13 AWS IAM and credentials for local dev
+`When: M1 · P0 (OPS-11, OPS-12)` · `Difficulty: ★★☆`
+- **What:** IAM decides who can do what to which resource. The root user (the account's email login) can do everything, so you lock it with MFA and never use it for work.
+- **Why:** OPS-12; your laptop and the API need to read/write exactly one bucket and nothing else.
+- **You will use:** AWS CLI v2: `aws configure sso` (IAM Identity Center, short-lived credentials, AWS's recommended path) or `aws configure --profile fairscreen` (IAM user access keys, simpler, long-lived: rotate them), `aws sts get-caller-identity` (who am I?), `aws s3 ls`, `aws s3 cp`, `aws s3 sync`, `aws s3api create-bucket`, `put-public-access-block`, `put-bucket-versioning`, `put-bucket-encryption`, `put-bucket-lifecycle-configuration`, `put-bucket-tagging`. Env vars `AWS_PROFILE`, `AWS_REGION`. IAM policy JSON: `Effect`, `Action`, `Resource`.
+- **Concept:** least privilege; the credential chain (env vars → `~/.aws/credentials`/`config` profile → instance/container role) that boto3, s3fs, Polars and DuckDB all follow; ARNs: `arn:aws:s3:::bucket` (for `s3:ListBucket`) vs `arn:aws:s3:::bucket/*` (for objects).
+- **Pitfalls:** using root keys; `s3:*` on `*`; putting `ListBucket` on `bucket/*` (it silently fails with AccessDenied); access keys in `.env`, a notebook, or a commit (bots scan public repos within minutes, and your repo is public); forgetting the region.
+- **Interview Qs:** "How does your code get AWS credentials, locally and in the cloud?" "What permissions does your service have and why exactly those?"
+
 ### - [ ] L.10 Canary releases and rollback
 `When: M5 · P1 (OPS-07)` · `Difficulty: ★★☆`
 - **What:** Send 10% of traffic to the new model version, compare metrics (errors, latency, score distribution, fairness subset), then promote or roll back.
@@ -1136,6 +1164,7 @@ Check the version selector on each page matches what you pinned.
 
 - uv: docs.astral.sh/uv · ruff: docs.astral.sh/ruff
 - Polars: docs.pola.rs · DuckDB: duckdb.org/docs · dbt: docs.getdbt.com (+ dbt-duckdb GitHub README) · DVC: dvc.org/doc · Prefect: docs.prefect.io
+- S3 user guide: docs.aws.amazon.com/AmazonS3 · AWS CLI v2: docs.aws.amazon.com/cli · IAM: docs.aws.amazon.com/IAM · fsspec: filesystem-spec.readthedocs.io · s3fs: s3fs.readthedocs.io · boto3: boto3.amazonaws.com/v1/documentation/api/latest · moto: docs.getmoto.org
 - spaCy: spacy.io/usage · Presidio: microsoft.github.io/presidio
 - scikit-learn: scikit-learn.org/stable · LightGBM: lightgbm.readthedocs.io · SHAP: shap.readthedocs.io · MLflow: mlflow.org/docs/latest
 - sentence-transformers: sbert.net · pgvector: github.com/pgvector/pgvector

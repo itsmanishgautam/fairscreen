@@ -4,6 +4,38 @@
 
 A running record of what's been built and learned, newest day first.
 
+## 2026-12-20: Day 3: harden the S3 bucket (OPS-11)
+
+### Done
+- [x] Block all public access: On (console: S3, then bucket, then Permissions, then Block public access, then Edit, then confirm)
+- [x] Default encryption checked: SSE-S3 (Amazon S3 managed keys). Bucket key disabled, which is fine because it only matters for KMS
+- [x] Versioning enabled (Properties, then Bucket Versioning, then Enable)
+- [x] Bucket policy `DenyInsecureTransport`: denies any request that isn't HTTPS (`aws:SecureTransport = false`)
+- [x] Verified the policy: `aws s3api get-bucket-policy --bucket "$BUCKET" --profile fairscreen --query Policy --output text`
+- [x] Wrote `infra/s3/lifecycle.json` (no bucket name, safe to commit) and applied it: `aws s3api put-bucket-lifecycle-configuration --bucket "$BUCKET" --lifecycle-configuration file://infra/s3/lifecycle.json --profile fairscreen`
+  - Rule 1: delete old (noncurrent) versions after 30 days, abort unfinished multipart uploads after 7 days
+  - Rule 2: objects tagged `stage=raw` expire after 1 day (old versions 1 day later), so raw resumes with PII never linger
+- [x] Tagged the bucket: `aws s3api put-bucket-tagging --bucket "$BUCKET" --tagging 'TagSet=[{Key=project,Value=fairscreen}]' --profile fairscreen`
+- [x] Decision: S3 lifecycle filters don't support wildcards, so `screens/*/raw/` can't be matched by prefix. The API will tag raw uploads `stage=raw`, and the lifecycle rule filters on that tag (OPS-11 wording in REQUIREMENTS.md to update)
+
+### Concepts learned
+- **Shell variables**: `BUCKET=name` with no spaces. `bucket = name` makes bash look for a command called `bucket`. Use it as `"$BUCKET"`. A new terminal forgets it
+- **Placeholders**: `YOUR-BUCKET` in a command must be replaced; AWS answered `NoSuchBucket` when I ran it literally
+- **Bucket policy**: JSON rules attached to the bucket. `Deny` beats any `Allow`. `Resource` needs both `arn:aws:s3:::<bucket-name>` (the bucket) and `arn:aws:s3:::<bucket-name>/*` (its objects)
+- **SSE-S3**: S3 encrypts every object at rest with keys AWS manages (default since 2023)
+- **Versioning**: overwrites and deletes keep the old copy, so mistakes can be undone. It costs storage, which is why rule 1 cleans old versions
+- **Lifecycle rules**: S3 deletes objects automatically by age, prefix or tag. A backstop if the worker crashes before deleting raw uploads
+- **Tags**: key/value labels on AWS resources (`project=fairscreen`) for cost tracking and cleanup
+- **`file://` in the AWS CLI**: reads a parameter from a file, relative to the folder you're in. `find ~/code/fairscreen -name "lifecycle*"` finds a misplaced file
+- **nano `.save` files**: leftovers when nano exits without a clean save; safe to delete
+
+### Next
+- [ ] Commit `infra/s3/lifecycle.json` (run `git status` first)
+- [ ] Committed, re-runnable `make bucket` script that applies all of the above (OPS-11)
+- [ ] Update OPS-11 in REQUIREMENTS.md: `stage=raw` tag filter instead of the `screens/*/raw/` prefix
+- [ ] Least-privilege IAM identity for the app (OPS-12)
+- [ ] Pick a public resume dataset + `DATA_SOURCES.md`, then the ingest script (DATA-01)
+
 ## 2026-12-17: Day 2 (continued): AWS setup + settings module
 
 ### Done

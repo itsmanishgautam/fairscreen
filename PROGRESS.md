@@ -16,6 +16,10 @@ A running record of what's been built and learned, newest day first.
   - Rule 1: delete old (noncurrent) versions after 30 days, abort unfinished multipart uploads after 7 days
   - Rule 2: objects tagged `stage=raw` expire after 1 day (old versions 1 day later), so raw resumes with PII never linger
 - [x] Tagged the bucket: `aws s3api put-bucket-tagging --bucket "$BUCKET" --tagging 'TagSet=[{Key=project,Value=fairscreen}]' --profile fairscreen`
+- [x] Wrote `infra/s3/bucket-policy.json` (`__BUCKET__` placeholder) and `infra/s3/make_bucket.sh`: one re-runnable script that creates the bucket if missing and applies every setting above, reading the bucket name from `.env`. Wired to `make bucket` in a new `Makefile`; tested, it printed "OPS-11 settings applied"
+- [x] Fixed Windows line endings in the Makefile: `sed -i 's/\r$//' Makefile`, checked with `cat -A` (`^M` = CRLF, `^I` = Tab) and `file`
+- [x] Added `.gitattributes` (`* text=auto eol=lf`) so Git always stores LF line endings
+- [x] Commits: "OPS-11: add S3 lifecycle rules (noncurrent 30d, stage=raw 1d)" and "OPS-11: add idempotent make bucket script"
 - [x] Decision: S3 lifecycle filters don't support wildcards, so `screens/*/raw/` can't be matched by prefix. The API will tag raw uploads `stage=raw`, and the lifecycle rule filters on that tag (OPS-11 wording in REQUIREMENTS.md to update)
 
 ### Concepts learned
@@ -28,10 +32,12 @@ A running record of what's been built and learned, newest day first.
 - **Tags**: key/value labels on AWS resources (`project=fairscreen`) for cost tracking and cleanup
 - **`file://` in the AWS CLI**: reads a parameter from a file, relative to the folder you're in. `find ~/code/fairscreen -name "lifecycle*"` finds a misplaced file
 - **nano `.save` files**: leftovers when nano exits without a clean save; safe to delete
+- **Idempotent script**: safe to run again and again; each `put-` call just re-sets the same value. `set -euo pipefail` stops at the first error
+- **Makefile**: `make bucket` runs a named recipe. Recipe lines must start with a Tab. `.PHONY` means "not a file"
+- **CRLF vs LF**: Windows editors may save `\r\n` line endings, which break Linux tools; `cat -A` shows them as `^M`
+- **`.gitattributes`**: per-repo Git rules; `* text=auto eol=lf` normalizes line endings for every text file
 
 ### Next
-- [ ] Commit `infra/s3/lifecycle.json` (run `git status` first)
-- [ ] Committed, re-runnable `make bucket` script that applies all of the above (OPS-11)
 - [ ] Update OPS-11 in REQUIREMENTS.md: `stage=raw` tag filter instead of the `screens/*/raw/` prefix
 - [ ] Least-privilege IAM identity for the app (OPS-12)
 - [ ] Pick a public resume dataset + `DATA_SOURCES.md`, then the ingest script (DATA-01)

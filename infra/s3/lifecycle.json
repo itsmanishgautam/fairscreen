@@ -1,0 +1,31 @@
+{
+    "Rules": [
+        {
+            "ID": "expire-noncurrent-30d",
+            "Status": "Enabled",
+            "Filter": {},
+            "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 30
+            },
+            "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 7
+            }
+        },
+        {
+            "ID": "expire-raw-uploads-1d",
+            "Status": "Enabled",
+            "Filter": {
+                "Tag": {
+                    "Key": "stage",
+                    "Value": "raw"
+                }
+            },
+            "Expiration": {
+                "Days": 1
+            },
+            "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1
+            }
+        }
+    ]
+}
